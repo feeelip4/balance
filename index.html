@@ -96,17 +96,15 @@ function sum(a){return a.reduce(function(t,x){return t+(+x.v||0)},0)}
 function dia(k){return S.diario.filter(function(x){return x.f.indexOf(k)===0})}
 function tot(k){var m=M(k),i=sum(m.ingresos),g=sum(m.gastos),a=sum(m.ahorro),d=sum(dia(k));return{i:i,g:g,a:a,d:d,libre:i-g-a-d}}
 function hoy(){return new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10)}
-function hk(){return hoy().slice(0,7)}
 function num(s){return parseInt(String(s).replace(/\D/g,''),10)||0}
 function mismo(a,b){return String(a).trim().toLowerCase()===String(b).trim().toLowerCase()}
 function mesNombre(k){return new Date(+k.slice(0,4),+k.slice(5)-1,1).toLocaleDateString('es-CL',{month:'long',year:'numeric'})}
 function prog(o){
- var lim=hk(),meta=+o.meta||0,ahorrado=+o.base||0,plan=ahorrado,tasa=0,llega='';
+ var meta=+o.meta||0,ahorrado=+o.base||0,plan=ahorrado,tasa=0,llega='';
  Object.keys(S.meses).sort().forEach(function(k){
   S.meses[k].ahorro.forEach(function(x){
    if(!mismo(x.n,o.n))return;
-   var v=+x.v||0;plan+=v;
-   if(k<=lim){ahorrado+=v;tasa=v}
+   var v=+x.v||0;plan+=v;ahorrado+=v;tasa=v;
    if(!llega&&meta&&plan>=meta)llega=k;
   })
  });
