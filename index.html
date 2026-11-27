@@ -81,7 +81,7 @@ h2{font-size:16px;margin:0;font-weight:700}
 var KEY='balance_v1';
 var MESES=[['2026-11','Nov','noviembre'],['2026-12','Dic','diciembre'],['2027-01','Ene','enero'],['2027-02','Feb','febrero'],['2027-03','Mar','marzo'],['2027-04','Abr','abril']];
 var SEC=[['ingresos','Ingresos'],['gastos','Gastos fijos'],['ahorro','Ahorro']];
-var S,sheet=null,rt,mv=0;
+var S,sheet=null,rt,mv=0,focoId=null;
 function uid(){return Math.random().toString(36).slice(2,9)}
 function nuevo(){return{cur:MESES[0][0],vista:'mes',diario:[],obj:[],meses:{}}}
 function norm(o){if(!o.obj)o.obj=[];if(!o.vista)o.vista='mes';return o}
@@ -119,7 +119,7 @@ function mesHtml(){
  if(!m.ingresos.length&&!m.gastos.length&&!m.ahorro.length&&mi>0)h+='<section class="card"><button class="btn fill" data-a="copiar">Copiar del mes anterior</button></section>';
  SEC.forEach(function(s){
   h+='<section class="card"><div class="ch"><h2>'+s[1]+'</h2><b>'+fmt(sum(m[s[0]]))+'</b></div>'+m[s[0]].map(function(x){
-   return'<div class="ln"><input class="nm" value="'+esc(x.n)+'" data-a="nom" data-s="'+s[0]+'" data-id="'+x.id+'"><input class="am" inputmode="numeric" placeholder="0" value="'+ent(x.v)+'" data-m="1" data-a="val" data-s="'+s[0]+'" data-id="'+x.id+'"><button class="x" data-a="del" data-s="'+s[0]+'" data-id="'+x.id+'" aria-label="Quitar">×</button></div>'}).join('')+'<button class="add" data-a="add" data-s="'+s[0]+'">+ Agregar</button></section>';
+   return'<div class="ln"><input class="nm" placeholder="Nombre" value="'+esc(x.n)+'" data-a="nom" data-s="'+s[0]+'" data-id="'+x.id+'"><input class="am" inputmode="numeric" placeholder="0" value="'+ent(x.v)+'" data-m="1" data-a="val" data-s="'+s[0]+'" data-id="'+x.id+'"><button class="x" data-a="del" data-s="'+s[0]+'" data-id="'+x.id+'" aria-label="Quitar">×</button></div>'}).join('')+'<button class="add" data-a="add" data-s="'+s[0]+'">+ Agregar</button></section>';
  });
  var d=dia(k);
  h+='<section class="card"><div class="ch"><h2>Gastos del día a día</h2><b>'+fmt(t.d)+'</b></div>'+(d.length?d.map(function(x){
@@ -138,7 +138,7 @@ function objHtml(){
   else txt='Agrega una línea de ahorro con este mismo nombre en tus meses para ver cuándo llegas.';
   if(meta&&falta&&!p.llega&&p.tasa>0){var n=Math.ceil((meta-p.plan)/p.tasa);txt+=' Siguiendo con '+fmt(p.tasa)+' al mes, completarías '+n+(n===1?' mes':' meses')+' más allá de lo planificado.'}
   h+='<section class="card"><div class="orow"><div class="ring"><svg width="92" height="92" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--ln)" stroke-width="10"/><circle cx="50" cy="50" r="42" fill="none" stroke="var(--ac)" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+(pc*2.64).toFixed(1)+' 264" transform="rotate(-90 50 50)"/></svg><span>'+pc+'%</span></div>'
-  +'<div class="oi"><input class="oname" value="'+esc(o.n)+'" data-a="onom" data-id="'+o.id+'"><div class="ot"><b>'+fmt(p.ahorrado)+'</b> <span class="mu">de '+fmt(meta)+'</span></div><div class="mu">Faltan '+fmt(falta)+'</div></div>'
+  +'<div class="oi"><input class="oname" placeholder="Nuevo objetivo" value="'+esc(o.n)+'" data-a="onom" data-id="'+o.id+'"><div class="ot"><b>'+fmt(p.ahorrado)+'</b> <span class="mu">de '+fmt(meta)+'</span></div><div class="mu">Faltan '+fmt(falta)+'</div></div>'
   +'<button class="x" data-a="delo" data-id="'+o.id+'" aria-label="Quitar objetivo">×</button></div>'
   +(p.plan!==p.ahorrado?'<div class="ch" style="margin:12px 0 0"><span class="mu">Planificado en todos los meses</span><span class="mu">'+fmt(p.plan)+'</span></div>':'')
   +'<p class="mu" style="margin:8px 0 0">'+txt+'</p>'
@@ -157,6 +157,7 @@ function render(){
  var app=document.getElementById('app'),pm=document.getElementById('pm'),po=document.getElementById('po'),sm=pm?pm.scrollTop:0,so=po?po.scrollTop:0;
  app.innerHTML='<div class="pane '+(S.vista==='mes'?'in':'left')+'" id="pm">'+mesHtml()+'</div><div class="pane '+(S.vista==='obj'?'in':'right')+'" id="po">'+objHtml()+'</div>'+navHtml()+sheetHtml();
  pm=document.getElementById('pm');po=document.getElementById('po');pm.scrollTop=sm;po.scrollTop=so;
+ if(focoId){var el=document.querySelector('[data-id="'+focoId+'"]');if(el)el.focus();focoId=null}
 }
 function go(v){
  if(v===S.vista)return;
@@ -175,14 +176,14 @@ document.addEventListener('click',function(e){
  if(a==='cerrar'&&e.target!==b)return;
  if(a==='vista'){go(D.v);return}
  if(a==='mes'){S.cur=D.k}
- else if(a==='add'){m[D.s].push({id:uid(),n:'Nuevo',v:0})}
+ else if(a==='add'){var id=uid();m[D.s].push({id:id,n:'',v:0});focoId=id}
  else if(a==='del'){m[D.s]=m[D.s].filter(function(x){return x.id!==D.id})}
  else if(a==='deld'){S.diario=S.diario.filter(function(x){return x.id!==D.id})}
  else if(a==='copiar'){var i=MESES.findIndex(function(x){return x[0]===S.cur}),p=M(MESES[i-1][0]);SEC.forEach(function(s){m[s[0]]=p[s[0]].map(function(x){return{id:uid(),n:x.n,v:x.v}})})}
  else if(a==='nuevo'){sheet='gasto'}
  else if(a==='cerrar'){sheet=null}
  else if(a==='guardar'){var v=num(document.getElementById('gm').value);if(!v)return;var f=document.getElementById('gf').value||hoy();S.diario.unshift({id:uid(),f:f,d:document.getElementById('gd').value.trim(),v:v});if(MESES.some(function(x){return x[0]===f.slice(0,7)}))S.cur=f.slice(0,7);sheet=null}
- else if(a==='addo'){S.obj.push({id:uid(),n:'Nuevo objetivo',meta:0,base:0})}
+ else if(a==='addo'){var id=uid();S.obj.push({id:id,n:'',meta:0,base:0});focoId=id}
  else if(a==='delo'){S.obj=S.obj.filter(function(x){return x.id!==D.id})}
  else return;
  save();render();
