@@ -49,7 +49,9 @@ nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
 .seg button{flex:1;border:0;background:transparent;color:var(--mu);font:inherit;font-weight:600;padding:8px;border-radius:10px}
 .seg button.on{background:var(--card);color:var(--tx)}
 .bar{height:8px;background:var(--ln);border-radius:4px;overflow:hidden;margin:10px 0 6px}
-.bar i{display:block;height:100%;background:var(--ac)}
+.bar{position:relative}
+.bar i{position:absolute;left:0;top:0;height:100%;background:var(--ac)}
+.bar i.pl{opacity:.3}
 .og{display:flex;justify-content:space-between;align-items:baseline}
 .f2{display:flex;gap:10px;margin-top:8px}.f2 label{flex:1;font-size:12px;color:var(--mu)}
 .f2 input{width:100%;border:1px solid var(--ln);background:var(--bg);color:var(--tx);border-radius:10px;padding:8px;font:inherit;margin-top:2px}
@@ -98,26 +100,34 @@ function render(){
 }
 function hk(){return hoy().slice(0,7)}
 function mismo(a,b){return String(a).trim().toLowerCase()===String(b).trim().toLowerCase()}
+function mesNombre(k){return new Date(+k.slice(0,4),+k.slice(5)-1,1).toLocaleDateString('es-CL',{month:'long',year:'numeric'})}
 function prog(o){
- var lim=hk(),ahorrado=+o.base||0,tasa=0;
+ var lim=hk(),meta=+o.meta||0,ahorrado=+o.base||0,plan=ahorrado,tasa=0,llega='';
  Object.keys(S.meses).sort().forEach(function(k){
-  if(k>lim)return;
-  S.meses[k].ahorro.forEach(function(x){if(mismo(x.n,o.n)){ahorrado+=(+x.v||0);tasa=+x.v||0}})
+  S.meses[k].ahorro.forEach(function(x){
+   if(!mismo(x.n,o.n))return;
+   var v=+x.v||0;plan+=v;
+   if(k<=lim){ahorrado+=v;tasa=v}
+   if(!llega&&meta&&plan>=meta)llega=k;
+  })
  });
- return{ahorrado:ahorrado,tasa:tasa};
+ return{ahorrado:ahorrado,plan:plan,tasa:tasa,llega:llega};
 }
 function renderObj(){
- var h=S.obj.length?'':'<p class="mu">Crea un objetivo y ponle la misma palabra que usas en tu ahorro mensual (por ejemplo Vacaciones). La app suma ese ahorro mes a mes y te muestra cuánto falta.</p>';
+ var h=S.obj.length?'':'<p class="mu">Crea un objetivo y ponle la misma palabra que usas en tu ahorro mensual (por ejemplo Vacaciones). La app suma ese ahorro de todos los meses y te muestra cuánto falta.</p>';
  S.obj.forEach(function(o){
-  var p=prog(o),meta=+o.meta||0,falta=Math.max(meta-p.ahorrado,0),pc=meta?Math.min(100,Math.round(p.ahorrado/meta*100)):0,txt;
+  var p=prog(o),meta=+o.meta||0,falta=Math.max(meta-p.ahorrado,0),pc=meta?Math.min(100,Math.round(p.ahorrado/meta*100)):0,ppc=meta?Math.min(100,Math.round(p.plan/meta*100)):0,txt;
   if(!meta)txt='Escribe la meta para ver tu avance.';
   else if(!falta)txt='¡Objetivo cumplido!';
-  else if(p.tasa>0){var n=Math.ceil(falta/p.tasa),d=new Date(+hk().slice(0,4),+hk().slice(5)-1+n,1);txt='Con tu ahorro de '+fmt(p.tasa)+' al mes, llegas en '+n+(n===1?' mes':' meses')+' ('+d.toLocaleDateString('es-CL',{month:'long',year:'numeric'})+').'}
+  else if(p.llega)txt='Con lo que tienes planificado en tus meses, llegas a la meta en '+mesNombre(p.llega)+'.';
+  else if(p.plan>p.ahorrado)txt='Con lo planificado en tus meses llegarías a '+fmt(p.plan)+' y aún te faltarían '+fmt(meta-p.plan)+'.';
   else txt='Agrega una línea de ahorro con este mismo nombre en tus meses para ver cuándo llegas.';
+  if(meta&&falta&&!p.llega&&p.tasa>0){var n=Math.ceil((meta-p.plan)/p.tasa);txt+=' Siguiendo con '+fmt(p.tasa)+' al mes, completarías '+n+(n===1?' mes':' meses')+' más allá de lo planificado.'}
   h+='<section class="card"><div class="ln" style="border:0"><input class="nm" style="font-weight:600" value="'+esc(o.n)+'" data-a="onom" data-id="'+o.id+'"><button class="x" data-a="delo" data-id="'+o.id+'">×</button></div>'
   +'<div class="og"><b style="font-size:26px">'+fmt(p.ahorrado)+'</b><span class="mu">de '+fmt(meta)+'</span></div>'
-  +'<div class="bar"><i style="width:'+pc+'%"></i></div>'
-  +'<div class="og"><span class="mu">'+pc+'%</span><b>Faltan '+fmt(falta)+'</b></div>'
+  +'<div class="bar"><i class="pl" style="width:'+ppc+'%"></i><i style="width:'+pc+'%"></i></div>'
+  +'<div class="og"><span class="mu">'+pc+'% ahorrado hasta hoy</span><b>Faltan '+fmt(falta)+'</b></div>'
+  +(p.plan!==p.ahorrado?'<div class="og"><span class="mu">Planificado en todos los meses</span><span class="mu">'+fmt(p.plan)+'</span></div>':'')
   +'<p class="mu">'+txt+'</p>'
   +'<div class="f2"><label>Meta<input inputmode="numeric" placeholder="0" value="'+(meta||'')+'" data-a="ometa" data-id="'+o.id+'"></label><label>Ya tenía ahorrado<input inputmode="numeric" placeholder="0" value="'+(o.base||'')+'" data-a="obase" data-id="'+o.id+'"></label></div></section>';
  });
@@ -130,7 +140,8 @@ function exportar(){
  setTimeout(function(){URL.revokeObjectURL(u)},2000);
 }
 document.addEventListener('click',function(e){
- var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a,D=b.dataset,m=M(S.cur);
+ var b=e.target.closest('[data-a]');if(!b)return;
+ var ae=document.activeElement;if(ae&&ae.tagName==='INPUT'&&ae.dataset.a)ae.blur();var a=b.dataset.a,D=b.dataset,m=M(S.cur);
  if(a==='cerrar'&&e.target!==b)return;
  if(a==='mes'){S.cur=D.k}
  else if(a==='add'){m[D.s].push({id:uid(),n:'Nuevo',v:0})}
