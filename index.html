@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="Balance">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <title>Balance</title>
 <style>
 :root{--bg:#f6f6f4;--card:#fff;--tx:#1c1c1e;--mu:#8a8a8e;--ln:#ececea;--ac:#2f6f5e;--ng:#c0392b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -45,6 +45,14 @@ nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
 .sh input{width:100%;border:1px solid var(--ln);background:var(--bg);color:var(--tx);border-radius:12px;padding:12px;font:inherit;margin:6px 0}
 .sh input#gm{font-size:28px;font-weight:700}
 .two{display:flex;gap:8px}
+.seg{display:flex;background:var(--ln);border-radius:12px;padding:3px;margin-bottom:10px}
+.seg button{flex:1;border:0;background:transparent;color:var(--mu);font:inherit;font-weight:600;padding:8px;border-radius:10px}
+.seg button.on{background:var(--card);color:var(--tx)}
+.bar{height:8px;background:var(--ln);border-radius:4px;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;background:var(--ac)}
+.og{display:flex;justify-content:space-between;align-items:baseline}
+.f2{display:flex;gap:10px;margin-top:8px}.f2 label{flex:1;font-size:12px;color:var(--mu)}
+.f2 input{width:100%;border:1px solid var(--ln);background:var(--bg);color:var(--tx);border-radius:10px;padding:8px;font:inherit;margin-top:2px}
 </style>
 </head>
 <body>
@@ -55,8 +63,9 @@ var MESES=[['2026-11','Nov'],['2026-12','Dic'],['2027-01','Ene'],['2027-02','Feb
 var SEC=[['ingresos','Ingresos'],['gastos','Gastos fijos'],['ahorro','Ahorro']];
 var S,sheet=null,msg='';
 function uid(){return Math.random().toString(36).slice(2,9)}
-function nuevo(){return{cur:MESES[0][0],diario:[],meses:{}}}
-function load(){try{var r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return nuevo()}
+function nuevo(){return{cur:MESES[0][0],vista:'mes',diario:[],obj:[],meses:{}}}
+function norm(o){if(!o.obj)o.obj=[];if(!o.vista)o.vista='mes';return o}
+function load(){try{var r=localStorage.getItem(KEY);if(r)return norm(JSON.parse(r))}catch(e){}return nuevo()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function fmt(n){return(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString('es-CL')}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
@@ -69,7 +78,8 @@ function num(s){return parseInt(String(s).replace(/\D/g,''),10)||0}
 
 function render(){
  var k=S.cur,m=M(k),t=tot(k),mi=MESES.findIndex(function(x){return x[0]===k});
- var h='<h1>Balance</h1><nav>'+MESES.map(function(x){return'<button class="tab'+(x[0]===k?' on':'')+'" data-a="mes" data-k="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</nav>';
+ var seg='<h1>Balance</h1><div class="seg"><button class="'+(S.vista==='mes'?'on':'')+'" data-a="vista" data-v="mes">Meses</button><button class="'+(S.vista==='obj'?'on':'')+'" data-a="vista" data-v="obj">Objetivos</button></div>';
+ var h=seg+'<nav>'+MESES.map(function(x){return'<button class="tab'+(x[0]===k?' on':'')+'" data-a="mes" data-k="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</nav>';
  h+='<section class="hero"><span class="lb">Dinero libre</span><div class="big'+(t.libre<0?' neg':'')+'">'+fmt(t.libre)+'</div><div class="row3"><div><span>Ingresos</span>'+fmt(t.i)+'</div><div><span>Gastos</span>'+fmt(t.g+t.d)+'</div><div><span>Ahorro</span>'+fmt(t.a)+'</div></div></section>';
  if(!m.ingresos.length&&!m.gastos.length&&!m.ahorro.length&&mi>0)h+='<section class="card"><button class="btn fill" data-a="copiar">Copiar del mes anterior</button></section>';
  SEC.forEach(function(s){
@@ -79,11 +89,39 @@ function render(){
  var d=dia(k);
  h+='<section class="card"><div class="ch"><h2>Gastos del día a día</h2><b>'+fmt(t.d)+'</b></div>'+(d.length?d.map(function(x){
   return'<div class="d"><span class="f">'+x.f.slice(8)+'/'+x.f.slice(5,7)+'</span><span class="t">'+esc(x.d||'Gasto')+'</span><b>'+fmt(x.v)+'</b><button class="x" data-a="deld" data-id="'+x.id+'">×</button></div>'}).join(''):'<div class="mu">Sin gastos este mes. Anota uno con el botón +.</div>')+'</section>';
+ if(S.vista==='obj')h=seg+renderObj();
  h+='<p style="text-align:center"><button class="btn" data-a="resp">Respaldo</button></p>';
- h+='<button class="fab" data-a="nuevo" aria-label="Anotar gasto">+</button>';
+ if(S.vista==='mes')h+='<button class="fab" data-a="nuevo" aria-label="Anotar gasto">+</button>';
  if(sheet==='gasto')h+='<div class="sh" data-a="cerrar"><div><h2>Nuevo gasto</h2><input id="gm" inputmode="numeric" placeholder="$0"><input id="gd" placeholder="Descripción"><input id="gf" type="date" value="'+hoy()+'"><button class="btn fill" data-a="guardar">Guardar</button></div></div>';
  if(sheet==='resp')h+='<div class="sh" data-a="cerrar"><div><h2>Respaldo</h2><p class="mu">Exporta un archivo con todos tus datos y guárdalo en un lugar seguro. Para recuperarlos, impórtalo de vuelta.</p><div class="two"><button class="btn fill" data-a="exportar">Exportar</button><button class="btn fill" data-a="importar">Importar</button></div><input id="rf" type="file" accept=".json,application/json" hidden><p class="mu">'+esc(msg)+'</p></div></div>';
  document.getElementById('app').innerHTML=h;
+}
+function hk(){return hoy().slice(0,7)}
+function mismo(a,b){return String(a).trim().toLowerCase()===String(b).trim().toLowerCase()}
+function prog(o){
+ var lim=hk(),ahorrado=+o.base||0,tasa=0;
+ Object.keys(S.meses).sort().forEach(function(k){
+  if(k>lim)return;
+  S.meses[k].ahorro.forEach(function(x){if(mismo(x.n,o.n)){ahorrado+=(+x.v||0);tasa=+x.v||0}})
+ });
+ return{ahorrado:ahorrado,tasa:tasa};
+}
+function renderObj(){
+ var h=S.obj.length?'':'<p class="mu">Crea un objetivo y ponle la misma palabra que usas en tu ahorro mensual (por ejemplo Vacaciones). La app suma ese ahorro mes a mes y te muestra cuánto falta.</p>';
+ S.obj.forEach(function(o){
+  var p=prog(o),meta=+o.meta||0,falta=Math.max(meta-p.ahorrado,0),pc=meta?Math.min(100,Math.round(p.ahorrado/meta*100)):0,txt;
+  if(!meta)txt='Escribe la meta para ver tu avance.';
+  else if(!falta)txt='¡Objetivo cumplido!';
+  else if(p.tasa>0){var n=Math.ceil(falta/p.tasa),d=new Date(+hk().slice(0,4),+hk().slice(5)-1+n,1);txt='Con tu ahorro de '+fmt(p.tasa)+' al mes, llegas en '+n+(n===1?' mes':' meses')+' ('+d.toLocaleDateString('es-CL',{month:'long',year:'numeric'})+').'}
+  else txt='Agrega una línea de ahorro con este mismo nombre en tus meses para ver cuándo llegas.';
+  h+='<section class="card"><div class="ln" style="border:0"><input class="nm" style="font-weight:600" value="'+esc(o.n)+'" data-a="onom" data-id="'+o.id+'"><button class="x" data-a="delo" data-id="'+o.id+'">×</button></div>'
+  +'<div class="og"><b style="font-size:26px">'+fmt(p.ahorrado)+'</b><span class="mu">de '+fmt(meta)+'</span></div>'
+  +'<div class="bar"><i style="width:'+pc+'%"></i></div>'
+  +'<div class="og"><span class="mu">'+pc+'%</span><b>Faltan '+fmt(falta)+'</b></div>'
+  +'<p class="mu">'+txt+'</p>'
+  +'<div class="f2"><label>Meta<input inputmode="numeric" placeholder="0" value="'+(meta||'')+'" data-a="ometa" data-id="'+o.id+'"></label><label>Ya tenía ahorrado<input inputmode="numeric" placeholder="0" value="'+(o.base||'')+'" data-a="obase" data-id="'+o.id+'"></label></div></section>';
+ });
+ return h+'<button class="add" data-a="addo">+ Nuevo objetivo</button>';
 }
 function find(s,id){return M(S.cur)[s].find(function(x){return x.id===id})}
 function exportar(){
@@ -105,6 +143,9 @@ document.addEventListener('click',function(e){
  else if(a==='guardar'){var v=num(document.getElementById('gm').value);if(!v)return;var f=document.getElementById('gf').value||hoy();S.diario.unshift({id:uid(),f:f,d:document.getElementById('gd').value.trim(),v:v});if(MESES.some(function(x){return x[0]===f.slice(0,7)}))S.cur=f.slice(0,7);sheet=null}
  else if(a==='exportar'){exportar();msg='Archivo generado.';render();return}
  else if(a==='importar'){document.getElementById('rf').click();return}
+ else if(a==='vista'){S.vista=D.v}
+ else if(a==='addo'){S.obj.push({id:uid(),n:'Nuevo objetivo',meta:0,base:0})}
+ else if(a==='delo'){S.obj=S.obj.filter(function(x){return x.id!==D.id})}
  else return;
  save();render();
 });
@@ -112,9 +153,10 @@ document.addEventListener('change',function(e){
  var t=e.target,a=t.dataset.a;
  if(t.id==='rf'&&t.files[0]){
   var r=new FileReader();
-  r.onload=function(){try{var o=JSON.parse(r.result);if(!o.meses||!o.diario)throw 0;S=o;save();sheet=null}catch(x){msg='El archivo no es válido.'}render()};
+  r.onload=function(){try{var o=JSON.parse(r.result);if(!o.meses||!o.diario)throw 0;S=norm(o);save();sheet=null}catch(x){msg='El archivo no es válido.'}render()};
   r.readAsText(t.files[0]);return;
  }
+ if(a==='onom'||a==='ometa'||a==='obase'){var o=S.obj.find(function(x){return x.id===t.dataset.id});if(!o)return;if(a==='onom')o.n=t.value;else if(a==='ometa')o.meta=num(t.value);else o.base=num(t.value);save();render();return}
  if(a!=='nom'&&a!=='val')return;
  var x=find(t.dataset.s,t.dataset.id);if(!x)return;
  if(a==='nom')x.n=t.value;else x.v=num(t.value);
