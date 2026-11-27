@@ -163,19 +163,27 @@ document.addEventListener('click',function(e){
  else return;
  save();render();
 });
+var rt;
+function commit(t){
+ var a=t.dataset&&t.dataset.a;if(!a)return false;
+ if(a==='nom'||a==='val'){var x=find(t.dataset.s,t.dataset.id);if(!x)return false;if(a==='nom')x.n=t.value;else x.v=num(t.value)}
+ else if(a==='onom'||a==='ometa'||a==='obase'){var o=S.obj.find(function(y){return y.id===t.dataset.id});if(!o)return false;if(a==='onom')o.n=t.value;else if(a==='ometa')o.meta=num(t.value);else o.base=num(t.value)}
+ else return false;
+ save();return true;
+}
+function later(){
+ clearTimeout(rt);
+ rt=setTimeout(function(){var ae=document.activeElement;if(ae&&ae.tagName==='INPUT')return;render()},250);
+}
 document.addEventListener('change',function(e){
- var t=e.target,a=t.dataset.a;
+ var t=e.target;
  if(t.id==='rf'&&t.files[0]){
   var r=new FileReader();
   r.onload=function(){try{var o=JSON.parse(r.result);if(!o.meses||!o.diario)throw 0;S=norm(o);save();sheet=null}catch(x){msg='El archivo no es válido.'}render()};
-  r.readAsText(t.files[0]);return;
+  r.readAsText(t.files[0]);
  }
- if(a==='onom'||a==='ometa'||a==='obase'){var o=S.obj.find(function(x){return x.id===t.dataset.id});if(!o)return;if(a==='onom')o.n=t.value;else if(a==='ometa')o.meta=num(t.value);else o.base=num(t.value);save();render();return}
- if(a!=='nom'&&a!=='val')return;
- var x=find(t.dataset.s,t.dataset.id);if(!x)return;
- if(a==='nom')x.n=t.value;else x.v=num(t.value);
- save();render();
 });
+document.addEventListener('focusout',function(e){if(commit(e.target))later()});
 document.addEventListener('input',function(e){
  var t=e.target;if(!t.dataset||!t.dataset.m)return;
  var antes=t.value.slice(0,t.selectionStart).replace(/\D/g,'').length;
@@ -184,6 +192,7 @@ document.addEventListener('input',function(e){
  var c=0,i=0;for(;i<t.value.length&&c<antes;i++){if(/\d/.test(t.value[i]))c++}
  try{t.setSelectionRange(i,i)}catch(x){}
 });
+document.addEventListener('input',function(e){commit(e.target)});
 S=load();
 render();
 if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
