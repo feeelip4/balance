@@ -69,7 +69,9 @@ function nuevo(){return{cur:MESES[0][0],vista:'mes',diario:[],obj:[],meses:{}}}
 function norm(o){if(!o.obj)o.obj=[];if(!o.vista)o.vista='mes';return o}
 function load(){try{var r=localStorage.getItem(KEY);if(r)return norm(JSON.parse(r))}catch(e){}return nuevo()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function fmt(n){return(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString('es-CL')}
+function pt(n){return String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
+function fmt(n){return(n<0?'-':'')+'$'+pt(n)}
+function ent(v){return v?pt(v):''}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
 function M(k){return S.meses[k]||(S.meses[k]={ingresos:[],gastos:[],ahorro:[]})}
 function sum(a){return a.reduce(function(t,x){return t+(+x.v||0)},0)}
@@ -86,7 +88,7 @@ function render(){
  if(!m.ingresos.length&&!m.gastos.length&&!m.ahorro.length&&mi>0)h+='<section class="card"><button class="btn fill" data-a="copiar">Copiar del mes anterior</button></section>';
  SEC.forEach(function(s){
   h+='<section class="card"><div class="ch"><h2>'+s[1]+'</h2><b>'+fmt(sum(m[s[0]]))+'</b></div>'+m[s[0]].map(function(x){
-   return'<div class="ln"><input class="nm" value="'+esc(x.n)+'" data-a="nom" data-s="'+s[0]+'" data-id="'+x.id+'"><input class="am" inputmode="numeric" placeholder="0" value="'+(x.v||'')+'" data-a="val" data-s="'+s[0]+'" data-id="'+x.id+'"><button class="x" data-a="del" data-s="'+s[0]+'" data-id="'+x.id+'">×</button></div>'}).join('')+'<button class="add" data-a="add" data-s="'+s[0]+'">+ Agregar</button></section>';
+   return'<div class="ln"><input class="nm" value="'+esc(x.n)+'" data-a="nom" data-s="'+s[0]+'" data-id="'+x.id+'"><input class="am" inputmode="numeric" placeholder="0" value="'+ent(x.v)+'" data-m="1" data-a="val" data-s="'+s[0]+'" data-id="'+x.id+'"><button class="x" data-a="del" data-s="'+s[0]+'" data-id="'+x.id+'">×</button></div>'}).join('')+'<button class="add" data-a="add" data-s="'+s[0]+'">+ Agregar</button></section>';
  });
  var d=dia(k);
  h+='<section class="card"><div class="ch"><h2>Gastos del día a día</h2><b>'+fmt(t.d)+'</b></div>'+(d.length?d.map(function(x){
@@ -94,7 +96,7 @@ function render(){
  if(S.vista==='obj')h=seg+renderObj();
  h+='<p style="text-align:center"><button class="btn" data-a="resp">Respaldo</button></p>';
  if(S.vista==='mes')h+='<button class="fab" data-a="nuevo" aria-label="Anotar gasto">+</button>';
- if(sheet==='gasto')h+='<div class="sh" data-a="cerrar"><div><h2>Nuevo gasto</h2><input id="gm" inputmode="numeric" placeholder="$0"><input id="gd" placeholder="Descripción"><input id="gf" type="date" value="'+hoy()+'"><button class="btn fill" data-a="guardar">Guardar</button></div></div>';
+ if(sheet==='gasto')h+='<div class="sh" data-a="cerrar"><div><h2>Nuevo gasto</h2><input id="gm" inputmode="numeric" placeholder="$0" data-m="1"><input id="gd" placeholder="Descripción"><input id="gf" type="date" value="'+hoy()+'"><button class="btn fill" data-a="guardar">Guardar</button></div></div>';
  if(sheet==='resp')h+='<div class="sh" data-a="cerrar"><div><h2>Respaldo</h2><p class="mu">Exporta un archivo con todos tus datos y guárdalo en un lugar seguro. Para recuperarlos, impórtalo de vuelta.</p><div class="two"><button class="btn fill" data-a="exportar">Exportar</button><button class="btn fill" data-a="importar">Importar</button></div><input id="rf" type="file" accept=".json,application/json" hidden><p class="mu">'+esc(msg)+'</p></div></div>';
  document.getElementById('app').innerHTML=h;
 }
@@ -129,7 +131,7 @@ function renderObj(){
   +'<div class="og"><span class="mu">'+pc+'% ahorrado hasta hoy</span><b>Faltan '+fmt(falta)+'</b></div>'
   +(p.plan!==p.ahorrado?'<div class="og"><span class="mu">Planificado en todos los meses</span><span class="mu">'+fmt(p.plan)+'</span></div>':'')
   +'<p class="mu">'+txt+'</p>'
-  +'<div class="f2"><label>Meta<input inputmode="numeric" placeholder="0" value="'+(meta||'')+'" data-a="ometa" data-id="'+o.id+'"></label><label>Ya tenía ahorrado<input inputmode="numeric" placeholder="0" value="'+(o.base||'')+'" data-a="obase" data-id="'+o.id+'"></label></div></section>';
+  +'<div class="f2"><label>Meta<input inputmode="numeric" placeholder="0" value="'+ent(meta)+'" data-m="1" data-a="ometa" data-id="'+o.id+'"></label><label>Ya tenía ahorrado<input inputmode="numeric" placeholder="0" value="'+ent(o.base)+'" data-m="1" data-a="obase" data-id="'+o.id+'"></label></div></section>';
  });
  return h+'<button class="add" data-a="addo">+ Nuevo objetivo</button>';
 }
@@ -141,6 +143,7 @@ function exportar(){
 }
 document.addEventListener('click',function(e){
  var b=e.target.closest('[data-a]');if(!b)return;
+ if(b.tagName==='INPUT')return;
  var ae=document.activeElement;if(ae&&ae.tagName==='INPUT'&&ae.dataset.a)ae.blur();var a=b.dataset.a,D=b.dataset,m=M(S.cur);
  if(a==='cerrar'&&e.target!==b)return;
  if(a==='mes'){S.cur=D.k}
@@ -172,6 +175,14 @@ document.addEventListener('change',function(e){
  var x=find(t.dataset.s,t.dataset.id);if(!x)return;
  if(a==='nom')x.n=t.value;else x.v=num(t.value);
  save();render();
+});
+document.addEventListener('input',function(e){
+ var t=e.target;if(!t.dataset||!t.dataset.m)return;
+ var antes=t.value.slice(0,t.selectionStart).replace(/\D/g,'').length;
+ var d=t.value.replace(/\D/g,'').replace(/^0+/,'');
+ t.value=d.replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+ var c=0,i=0;for(;i<t.value.length&&c<antes;i++){if(/\d/.test(t.value[i]))c++}
+ try{t.setSelectionRange(i,i)}catch(x){}
 });
 S=load();
 render();
